@@ -149,7 +149,7 @@
 						<ul class="sidebar-submenu">
 							<li><a href="{{ path('app_admin_organization_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_admin_organization_' ? 'active' : '' }}">Organizaciones</a></li>
 							<li><a href="{{ path('app_admin_role_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_admin_role_' ? 'active' : '' }}">Roles y Permisos</a></li>
-							<li><a href="#" class="sidebar-sublink">Registro de Auditoría</a></li>
+							<li><a href="{{ path('app_admin_audit_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_admin_audit_' ? 'active' : '' }}">Registro de Auditoría</a></li>
 						</ul>
 					</div>
 				</li>

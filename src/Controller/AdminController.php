@@ -9,6 +9,7 @@ use App\Entity\Permission;
 use App\Entity\Role;
 use App\Entity\Tenant;
 use App\Entity\User;
+use App\Repository\AuditLogRepository;
 use App\Repository\PermissionRepository;
 use App\Repository\RoleRepository;
 use App\Repository\TenantRepository;
@@ -750,6 +751,96 @@ final class AdminController extends AbstractController
         $em->flush();
 
         return $this->handleResponse($request, true, sprintf('Rol "%s" eliminado exitosamente.', $roleName), redirectRoute: 'app_admin_role_index');
+    }
+
+    /**
+     * Vista principal del submódulo de Registro de Auditoría.
+     */
+    #[Route('/audit', name: 'app_admin_audit_index', methods: ['GET'])]
+    public function auditIndex(
+        AuditLogRepository $auditLogRepository,
+    ): Response {
+        /** @var User|null $currentUser */
+        $currentUser = $this->getUser();
+        if (!$currentUser) {
+            return $this->redirectToRoute('app_login');
+        }
+
+        $logs = $auditLogRepository->findRecentWithRelations(150);
+        $stats = $auditLogRepository->getStatistics();
+
+        // Extraer tipos de entidades únicos para el filtro con su traducción al español
+        $rawEntities = array_values(array_unique(array_filter(array_map(
+            static fn (AuditLog $log) => $log->getEntityType(),
+            $logs
+        ))));
+        sort($rawEntities);
+
+        $entities = [];
+        foreach ($rawEntities as $rawEntity) {
+            $entities[$rawEntity] = AuditLog::translateEntityType($rawEntity);
+        }
+
+        return $this->render('admin/audit/index.html.twig', [
+            'logs' => $logs,
+            'stats' => $stats,
+            'entities' => $entities,
+        ]);
+    }
+
+    /**
+     * Detalle JSON de un registro de auditoría para el modal de inspección.
+     */
+    #[Route('/audit/{id}/detail', name: 'app_admin_audit_detail', methods: ['GET'])]
+    public function auditDetail(
+        string $id,
+        AuditLogRepository $auditLogRepository,
+    ): JsonResponse {
+        /** @var User|null $currentUser */
+        $currentUser = $this->getUser();
+        if (!$currentUser) {
+            return new JsonResponse(['success' => false, 'message' => 'No autenticado'], Response::HTTP_UNAUTHORIZED);
+        }
+
+        try {
+            $uuid = Uuid::fromString($id);
+        } catch (\InvalidArgumentException) {
+            return new JsonResponse(['success' => false, 'message' => 'Identificador no válido'], Response::HTTP_BAD_REQUEST);
+        }
+
+        /** @var AuditLog|null $log */
+        $log = $auditLogRepository->find($uuid);
+        if (!$log) {
+            return new JsonResponse(['success' => false, 'message' => 'Registro de auditoría no encontrado'], Response::HTTP_NOT_FOUND);
+        }
+
+        return new JsonResponse([
+            'success' => true,
+            'log' => [
+                'id' => $log->getId()?->toRfc4122(),
+                'action' => $log->getActionLabel(),
+                'actionRaw' => $log->getAction(),
+                'entityType' => $log->getEntityTypeLabel(),
+                'entityTypeRaw' => $log->getEntityType(),
+                'entityId' => $log->getEntityId()?->toRfc4122(),
+                'ipAddress' => $log->getIpAddress() ?: '127.0.0.1',
+                'createdAt' => $log->getCreatedAt()->format('Y-m-d H:i:s'),
+                'createdAtHuman' => $log->getCreatedAt()->format('d/m/Y H:i:s'),
+                'user' => $log->getUser() ? [
+                    'id' => $log->getUser()->getId()?->toRfc4122(),
+                    'name' => $log->getUser()->getName() ?: $log->getUser()->getUsername(),
+                    'email' => $log->getUser()->getEmail(),
+                ] : null,
+                'tenant' => $log->getTenant() ? [
+                    'id' => $log->getTenant()->getId()?->toRfc4122(),
+                    'name' => $log->getTenant()->getName(),
+                ] : null,
+                'oldValues' => $log->getOldValues(),
+                'newValues' => $log->getNewValues(),
+                'formattedOldValues' => AuditLog::formatValuesInSpanish($log->getOldValues()),
+                'formattedNewValues' => AuditLog::formatValuesInSpanish($log->getNewValues()),
+            ],
+        ]);
     }
 
     /**

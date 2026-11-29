@@ -967,15 +967,21 @@ a:hover {
   height: 36px !important;
   min-width: 36px !important;
   padding: 0 !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 6px !important;
   background-color: transparent !important;
   border: 1.5px solid rgba(255, 255, 255, 0.45) !important;
   color: #FFFFFF !important;
   cursor: pointer;
   transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+@media (min-width: 992px) {
+  .btn-sidebar-toggle {
+    display: none !important;
+  }
 }
 
 .btn-sidebar-toggle:hover {
@@ -1772,25 +1778,32 @@ a:hover {
 }
 
 /* ==========================================================================
-   MODALES SCROLLABLE CON FOOTER Y BOTONES FIJOS SIEMPRE VISIBLES (MÓVIL & ESCRITORIO)
+   MODALES SCROLLABLE COMPACTOS Y RESPONSIVOS (SIN ESPACIO SOBRANTE)
    ========================================================================== */
 .modal-dialog-scrollable {
-  max-height: calc(100dvh - 1rem);
-  display: flex;
+  height: auto !important;
+  max-height: calc(100dvh - 1rem) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+}
+
+@media (min-width: 576px) {
+  .modal-dialog-scrollable {
+    max-height: calc(100dvh - 3.5rem) !important;
+  }
 }
 
 .modal-dialog-scrollable .modal-content,
 .modal-dialog-scrollable form.modal-content {
   display: flex !important;
   flex-direction: column !important;
+  height: auto !important;
   max-height: calc(100dvh - 1rem) !important;
-  height: 100% !important;
-  min-height: 0 !important;
   overflow: hidden !important;
 }
 
 @media (min-width: 576px) {
-  .modal-dialog-scrollable,
   .modal-dialog-scrollable .modal-content,
   .modal-dialog-scrollable form.modal-content {
     max-height: calc(100dvh - 3.5rem) !important;
@@ -1800,12 +1813,11 @@ a:hover {
 .modal-dialog-scrollable .modal-content > form {
   display: flex !important;
   flex-direction: column !important;
+  height: auto !important;
   max-height: 100% !important;
-  height: 100% !important;
   min-height: 0 !important;
   overflow: hidden !important;
   margin-bottom: 0 !important;
-  flex: 1 1 auto !important;
 }
 
 .modal-dialog-scrollable .modal-header {
@@ -1816,8 +1828,9 @@ a:hover {
 .modal-dialog-scrollable .modal-body {
   overflow-y: auto !important;
   -webkit-overflow-scrolling: touch;
-  flex: 1 1 auto !important;
+  flex: 0 1 auto !important;
   min-height: 0 !important;
+  max-height: calc(100dvh - 12rem) !important;
   overscroll-behavior: contain;
 }
 

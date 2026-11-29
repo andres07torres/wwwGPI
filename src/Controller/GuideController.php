@@ -314,11 +314,11 @@ final class GuideController extends AbstractController
     }
 
     // =========================================================================
-    // SUBMÓDULO 2: PROCEDIMIENTOS (AGENTES) - RUNBOOKS & AGENTE IA N8N
+    // SUBMÓDULO 2: PROCEDIMIENTOS (RUNBOOKS & OPERACIONES)
     // =========================================================================
 
     /**
-     * Vista principal de Procedimientos (Agentes): Runbooks internos y asistencia IA n8n.
+     * Vista principal de Procedimientos: Runbooks internos y guías técnicas.
      */
     #[Route('/procedures', name: 'app_guide_procedures_index', methods: ['GET'])]
     public function proceduresIndex(

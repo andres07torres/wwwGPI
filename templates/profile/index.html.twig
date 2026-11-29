@@ -202,12 +202,7 @@
 
 								<div class="d-flex justify-content-center align-items-center gap-3 pt-2">
 									<button type="submit" class="btn btn-panel-action px-4 py-2">
-										<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-											<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-											<polyline points="17 21 17 13 7 13 7 21"/>
-											<polyline points="7 3 7 8 15 8"/>
-										</svg>
-										<span>Guardar</span>
+										Guardar
 									</button>
 								</div>
 							</form>
@@ -258,12 +253,7 @@
 
 								<div class="d-flex justify-content-center align-items-center gap-2 pt-2">
 									<button type="submit" class="btn btn-panel-action px-4 py-2" id="btnSubmitAvatar" disabled>
-										<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-											<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-											<polyline points="17 8 12 3 7 8"/>
-											<line x1="12" y1="3" x2="12" y2="15"/>
-										</svg>
-										<span>Subir Nueva Foto</span>
+										Subir Nueva Foto
 									</button>
 								</div>
 							</form>
@@ -278,11 +268,7 @@
 									<form action="{{ path('app_profile_remove_avatar') }}" method="post" id="formRemoveAvatar" class="d-flex justify-content-center" onsubmit="return confirm('¿Estás seguro de que deseas eliminar tu foto de perfil?');">
 										<input type="hidden" name="_csrf_token" value="{{ csrf_token('profile_remove_avatar') }}">
 										<button type="submit" class="btn btn-outline-danger btn-sm rounded-3 px-3">
-											<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1">
-												<polyline points="3 6 5 6 21 6"/>
-												<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-											</svg>
-											<span>Eliminar Foto</span>
+											Eliminar Foto
 										</button>
 									</form>
 								</div>
@@ -360,11 +346,7 @@
 
 								<div class="d-flex justify-content-center align-items-center gap-3 pt-2">
 									<button type="submit" class="btn btn-panel-action px-4 py-2" id="btnSubmitPassword">
-										<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-											<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-											<path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-										</svg>
-										<span>Actualizar Contraseña</span>
+										Actualizar Contraseña
 									</button>
 								</div>
 							</form>

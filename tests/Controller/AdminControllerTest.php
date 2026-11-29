@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use App\Entity\AuditLog;
 use App\Entity\Permission;
 use App\Entity\Role;
 use App\Entity\Tenant;
@@ -325,5 +326,75 @@ final class AdminControllerTest extends WebTestCase
         $em->clear();
         $stillExists = $em->getRepository(Role::class)->find($superAdmin->getId());
         $this->assertNotNull($stillExists);
+    }
+
+    public function testAuditIndexRedirectsAnonymous(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/admin/audit');
+
+        $this->assertResponseRedirects('http://localhost/');
+    }
+
+    public function testAuditIndexLoadsForAuthenticatedUser(): void
+    {
+        $client = static::createClient();
+        $user = $this->createAuthenticatedUser();
+        $client->loginUser($user);
+
+        $client->request('GET', '/admin/audit');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorTextContains('h1', 'Registro de Auditoría & Trazabilidad');
+        $this->assertSelectorExists('#auditTable');
+        $this->assertSelectorExists('#modalAuditDetail');
+    }
+
+    public function testAuditDetailReturnsJson(): void
+    {
+        $client = static::createClient();
+        $user = $this->createAuthenticatedUser();
+        $client->loginUser($user);
+
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $audit = $em->getRepository(AuditLog::class)->findOneBy([]);
+        if (!$audit) {
+            $audit = new AuditLog();
+            $audit->setTenant($user->getTenant());
+            $audit->setUser($user);
+            $audit->setAction('TEST_AUDIT_ACTION');
+            $audit->setEntityType('TestEntity');
+            $audit->setOldValues(['key' => 'old_val']);
+            $audit->setNewValues(['key' => 'new_val']);
+            $em->persist($audit);
+            $em->flush();
+        }
+
+        $client->request('GET', '/admin/audit/' . $audit->getId()->toRfc4122() . '/detail', [], [], [
+            'HTTP_ACCEPT' => 'application/json',
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $data = json_decode((string) $client->getResponse()->getContent(), true);
+        $this->assertTrue($data['success']);
+        $this->assertArrayHasKey('log', $data);
+        $this->assertEquals($audit->getId()->toRfc4122(), $data['log']['id']);
+        $this->assertEquals($audit->getActionLabel(), $data['log']['action']);
+        $this->assertEquals($audit->getAction(), $data['log']['actionRaw']);
+    }
+
+    public function testAuditDetailNotFoundReturns404(): void
+    {
+        $client = static::createClient();
+        $user = $this->createAuthenticatedUser();
+        $client->loginUser($user);
+
+        $client->request('GET', '/admin/audit/00000000-0000-0000-0000-000000000000/detail', [], [], [
+            'HTTP_ACCEPT' => 'application/json',
+        ]);
+
+        $this->assertResponseStatusCodeSame(404);
+        $data = json_decode((string) $client->getResponse()->getContent(), true);
+        $this->assertFalse($data['success']);
     }
 }
