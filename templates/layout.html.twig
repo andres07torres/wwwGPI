@@ -231,13 +231,13 @@
 		<!-- Barra superior (Topbar personalizada) -->
 		<header class="app-topbar">
 			<div class="d-flex align-items-center gap-2">
-				<!-- Botón para abrir el sidebar en pantallas móviles (< lg) -->
-				<button class="btn btn-sm btn-outline-light d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-label="Abrir menú">
-					<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-						<line x1="3" y1="12" x2="21" y2="12"/>
-						<line x1="3" y1="6" x2="21" y2="6"/>
-						<line x1="3" y1="18" x2="21" y2="18"/>
-					</svg>
+				<!-- Botón para abrir el sidebar en pantallas móviles (< lg) con animación abrir/cerrar -->
+				<button class="btn btn-sm btn-outline-light d-lg-none btn-sidebar-toggle" id="btnSidebarToggle" type="button" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-expanded="false" aria-label="Alternar menú">
+					<span class="hamburger-animated" aria-hidden="true">
+						<span class="bar bar-top"></span>
+						<span class="bar bar-mid"></span>
+						<span class="bar bar-bot"></span>
+					</span>
 				</button>
 			</div>
 
@@ -498,6 +498,11 @@
 					}
 				}
 			}
+			var toggleBtn = document.getElementById('btnSidebarToggle');
+			if (toggleBtn) {
+				toggleBtn.classList.remove('is-active');
+				toggleBtn.setAttribute('aria-expanded', 'false');
+			}
 			document.querySelectorAll('.offcanvas-backdrop').forEach(function(el) { el.remove(); });
 			document.body.classList.remove('modal-open');
 			document.body.style.removeProperty('overflow');
@@ -513,6 +518,35 @@
 		} else {
 			closeMobileSidebarOnNavigate();
 		}
+
+		// Sincronización del efecto animado de abrir y cerrar en el botón del menú
+		function initSidebarToggleAnimation() {
+			var sidebar = document.getElementById('appSidebar');
+			var toggleBtn = document.getElementById('btnSidebarToggle');
+			if (!sidebar || !toggleBtn) return;
+
+			sidebar.addEventListener('show.bs.offcanvas', function () {
+				toggleBtn.classList.add('is-active');
+				toggleBtn.setAttribute('aria-expanded', 'true');
+			});
+
+			sidebar.addEventListener('hide.bs.offcanvas', function () {
+				toggleBtn.classList.remove('is-active');
+				toggleBtn.setAttribute('aria-expanded', 'false');
+			});
+
+			sidebar.addEventListener('hidden.bs.offcanvas', function () {
+				toggleBtn.classList.remove('is-active');
+				toggleBtn.setAttribute('aria-expanded', 'false');
+			});
+		}
+
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', initSidebarToggleAnimation);
+		} else {
+			initSidebarToggleAnimation();
+		}
+		document.addEventListener('turbo:load', initSidebarToggleAnimation);
 
 		// Control del Skeleton Global en Navegación Turbo
 		var skeletonTimer = null;
