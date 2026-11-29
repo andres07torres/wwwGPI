@@ -17,7 +17,7 @@
 		</div>
 
 		<!-- Menú de navegación scrollable con los módulos y sus submódulos -->
-		<div class="sidebar-body">
+		<div class="sidebar-body" id="sidebarBodyAccordion">
 			<!-- Enlace Directo: Panel Principal -->
 			<ul class="sidebar-nav mb-2">
 				<li>
@@ -48,7 +48,7 @@
 						<span>Mesa de Ayuda</span>
 						<svg class="sidebar-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
 					</a>
-					<div class="collapse {{ is_ticket_route ? 'show' : '' }}" id="menuMesaAyuda">
+					<div class="collapse {{ is_ticket_route ? 'show' : '' }}" id="menuMesaAyuda" data-bs-parent="#sidebarBodyAccordion">
 						<ul class="sidebar-submenu">
 							<li><a href="{{ path('app_ticket_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') == 'app_ticket_index' ? 'active' : '' }}">Tickets</a></li>
 							<li><a href="{{ path('app_ticket_kanban') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') == 'app_ticket_kanban' ? 'active' : '' }}">Tablero Kanban</a></li>
@@ -69,7 +69,7 @@
 						<span>Infraestructura & Activos</span>
 						<svg class="sidebar-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
 					</a>
-					<div class="collapse {{ is_cmdb_route ? 'show' : '' }}" id="menuCMDB">
+					<div class="collapse {{ is_cmdb_route ? 'show' : '' }}" id="menuCMDB" data-bs-parent="#sidebarBodyAccordion">
 						<ul class="sidebar-submenu">
 							<li><a href="{{ path('app_cmdb_asset_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_cmdb_asset_' ? 'active' : '' }}">Inventario de Activos</a></li>
 							<li><a href="{{ path('app_cmdb_topology_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_cmdb_topology_' ? 'active' : '' }}">Mapa de Topología</a></li>
@@ -88,7 +88,7 @@
 						<span>Tiempos de Atención (SLA)</span>
 						<svg class="sidebar-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
 					</a>
-					<div class="collapse {{ is_sla_route ? 'show' : '' }}" id="menuSLA">
+					<div class="collapse {{ is_sla_route ? 'show' : '' }}" id="menuSLA" data-bs-parent="#sidebarBodyAccordion">
 						<ul class="sidebar-submenu">
 							<li><a href="{{ path('app_sla_policy_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_sla_policy_' ? 'active' : '' }}">Políticas y Plazos</a></li>
 							<li><a href="{{ path('app_sla_compliance_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_sla_compliance_' ? 'active' : '' }}">Monitor de Cumplimiento</a></li>
@@ -107,7 +107,7 @@
 						<span>Operaciones</span>
 						<svg class="sidebar-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
 					</a>
-					<div class="collapse {{ is_operations_route ? 'show' : '' }}" id="menuOperaciones">
+					<div class="collapse {{ is_operations_route ? 'show' : '' }}" id="menuOperaciones" data-bs-parent="#sidebarBodyAccordion">
 						<ul class="sidebar-submenu">
 							<li><a href="{{ path('app_operations_problem_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_operations_problem_' ? 'active' : '' }}">Problemas</a></li>
 							<li><a href="{{ path('app_operations_change_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_operations_change_' ? 'active' : '' }}">Cambios (CAB)</a></li>
@@ -127,7 +127,7 @@
 						<span>Guías</span>
 						<svg class="sidebar-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
 					</a>
-					<div class="collapse {{ is_guide_route ? 'show' : '' }}" id="menuGuias">
+					<div class="collapse {{ is_guide_route ? 'show' : '' }}" id="menuGuias" data-bs-parent="#sidebarBodyAccordion">
 						<ul class="sidebar-submenu">
 							<li><a href="{{ path('app_guide_self_service_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_guide_self_service_' ? 'active' : '' }}">Autoservicio (Clientes)</a></li>
 							<li><a href="{{ path('app_guide_procedures_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_guide_procedures_' ? 'active' : '' }}">Procedimientos (Agentes)</a></li>
@@ -145,10 +145,10 @@
 						<span>Administración del Sistema</span>
 						<svg class="sidebar-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
 					</a>
-					<div class="collapse {{ is_admin_route ? 'show' : '' }}" id="menuAdmin">
+					<div class="collapse {{ is_admin_route ? 'show' : '' }}" id="menuAdmin" data-bs-parent="#sidebarBodyAccordion">
 						<ul class="sidebar-submenu">
 							<li><a href="{{ path('app_admin_organization_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_admin_organization_' ? 'active' : '' }}">Organizaciones</a></li>
-							<li><a href="#" class="sidebar-sublink">Roles y Permisos</a></li>
+							<li><a href="{{ path('app_admin_role_index') }}" class="sidebar-sublink {{ app.request.attributes.get('_route') starts with 'app_admin_role_' ? 'active' : '' }}">Roles y Permisos</a></li>
 							<li><a href="#" class="sidebar-sublink">Registro de Auditoría</a></li>
 						</ul>
 					</div>
@@ -172,7 +172,7 @@
 						<span>Usuarios</span>
 						<svg class="sidebar-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
 					</a>
-					<div class="collapse {{ is_user_section ? 'show' : '' }}" id="menuUsuarios">
+					<div class="collapse {{ is_user_section ? 'show' : '' }}" id="menuUsuarios" data-bs-parent="#sidebarBodyAccordion">
 						<ul class="sidebar-submenu">
 							<li><a href="{{ path('app_user_index') }}" class="sidebar-sublink {{ is_user_route ? 'active' : '' }}">Directorio</a></li>
 							<li><a href="{{ path('app_profile_index') }}" class="sidebar-sublink {{ is_profile_route ? 'active' : '' }}">Mi Perfil</a></li>

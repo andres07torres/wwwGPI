@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use App\Entity\Permission;
+use App\Entity\Role;
 use App\Entity\Tenant;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
@@ -240,5 +242,88 @@ final class AdminControllerTest extends WebTestCase
         $this->assertSelectorExists('.app-flash-payload[data-type="error"]');
         $flashMessage = $crawlerAfter->filter('.app-flash-payload[data-type="error"]')->attr('data-message');
         $this->assertStringContainsString('Ya existe una organización registrada con el dominio', (string) $flashMessage);
+    }
+
+    public function testRolesIndexRedirectsAnonymous(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/admin/roles');
+
+        $this->assertResponseRedirects('http://localhost/');
+    }
+
+    public function testRolesIndexLoadsForAuthenticatedUser(): void
+    {
+        $client = static::createClient();
+        $user = $this->createAuthenticatedUser();
+        $client->loginUser($user);
+
+        $crawler = $client->request('GET', '/admin/roles');
+        $this->assertResponseIsSuccessful();
+        $this->assertAnySelectorTextContains('h1', 'Roles y Permisos');
+        $this->assertSelectorExists('#roleSearchInput');
+        $this->assertSelectorExists('#roleAssignmentFilter');
+        $this->assertSelectorExists('#modalCreateRole');
+        $this->assertSelectorExists('#modalDetailRole');
+        $this->assertSelectorExists('#modalEditRole');
+        $this->assertSelectorExists('#modalDeleteRole');
+    }
+
+    public function testRoleDetailReturnsJson(): void
+    {
+        $client = static::createClient();
+        $user = $this->createAuthenticatedUser();
+        $client->loginUser($user);
+
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $role = $em->getRepository(Role::class)->findOneBy([]);
+        if (!$role) {
+            $role = new Role();
+            $role->setName('Test Role');
+            $em->persist($role);
+            $em->flush();
+        }
+        $this->assertNotNull($role);
+
+        $client->request('GET', '/admin/roles/' . $role->getId() . '/detail', [], [], [
+            'HTTP_ACCEPT' => 'application/json',
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $data = json_decode((string) $client->getResponse()->getContent(), true);
+        $this->assertTrue($data['success']);
+        $this->assertArrayHasKey('role', $data);
+        $this->assertEquals($role->getId(), $data['role']['id']);
+        $this->assertArrayHasKey('permissions', $data['role']);
+    }
+
+    public function testSuperAdminCannotBeDeleted(): void
+    {
+        $client = static::createClient();
+        $user = $this->createAuthenticatedUser();
+        $client->loginUser($user);
+
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $superAdmin = $em->getRepository(Role::class)->findOneBy(['name' => 'Super Admin']);
+        if (!$superAdmin) {
+            $superAdmin = new Role();
+            $superAdmin->setName('Super Admin');
+            $em->persist($superAdmin);
+            $em->flush();
+        }
+
+        $crawler = $client->request('GET', '/admin/roles');
+        $csrfToken = $crawler->filter('#delete_csrf_token')->attr('value');
+
+        $client->request('POST', '/admin/roles/' . $superAdmin->getId() . '/delete', [
+            '_csrf_token' => $csrfToken,
+        ]);
+
+        $this->assertResponseRedirects('/admin/roles');
+        $client->followRedirect();
+
+        $em->clear();
+        $stillExists = $em->getRepository(Role::class)->find($superAdmin->getId());
+        $this->assertNotNull($stillExists);
     }
 }

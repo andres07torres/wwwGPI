@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\AuditLog;
+use App\Entity\Permission;
+use App\Entity\Role;
 use App\Entity\Tenant;
 use App\Entity\User;
+use App\Repository\PermissionRepository;
+use App\Repository\RoleRepository;
 use App\Repository\TenantRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -370,6 +374,382 @@ final class AdminController extends AbstractController
         $em->flush();
 
         return $this->handleResponse($request, true, sprintf('Organización "%s" eliminada permanentemente.', $tenantName), redirectRoute: 'app_admin_organization_index');
+    }
+
+    /**
+     * Vista principal del catálogo de Roles y Permisos.
+     */
+    #[Route('/roles', name: 'app_admin_role_index', methods: ['GET'])]
+    public function roleIndex(
+        RoleRepository $roleRepository,
+        PermissionRepository $permissionRepository,
+        UserRepository $userRepository,
+    ): Response {
+        /** @var User|null $currentUser */
+        $currentUser = $this->getUser();
+        if (!$currentUser) {
+            return $this->redirectToRoute('app_login');
+        }
+
+        $tenant = $currentUser->getTenant();
+        // Cargar roles del tenant del usuario o roles globales
+        if ($tenant) {
+            $roles = $roleRepository->findBy(['tenant' => [$tenant, null]], ['name' => 'ASC']);
+        } else {
+            $roles = $roleRepository->findBy([], ['name' => 'ASC']);
+        }
+
+        $allPermissions = $permissionRepository->findBy([], ['id' => 'ASC']);
+
+        // Agrupación organizada de permisos por módulo funcional
+        $permissionGroups = [
+            'users' => [
+                'title' => 'Gestión de Usuarios y Accesos',
+                'description' => 'Permisos sobre cuentas de usuario, asignación de perfiles y roles',
+                'badge' => 'Usuarios',
+                'icon' => 'users',
+                'permissions' => [],
+            ],
+            'tickets' => [
+                'title' => 'Mesa de Ayuda (Tickets)',
+                'description' => 'Apertura, atención, derivación y resolución de incidentes',
+                'badge' => 'Tickets',
+                'icon' => 'tag',
+                'permissions' => [],
+            ],
+            'cmdb' => [
+                'title' => 'Infraestructura & Activos (CMDB)',
+                'description' => 'Gestión de elementos de configuración, servidores y topologías',
+                'badge' => 'CMDB',
+                'icon' => 'server',
+                'permissions' => [],
+            ],
+            'sla' => [
+                'title' => 'Tiempos de Atención (SLA)',
+                'description' => 'Administración de políticas, plazos contractuales y escalamientos',
+                'badge' => 'SLA',
+                'icon' => 'clock',
+                'permissions' => [],
+            ],
+            'operations' => [
+                'title' => 'Operaciones & Comité CAB',
+                'description' => 'Aprobación de cambios, evaluación de impacto y mantenimientos',
+                'badge' => 'CAB',
+                'icon' => 'git-commit',
+                'permissions' => [],
+            ],
+            'wiki' => [
+                'title' => 'Guías & Base de Conocimiento',
+                'description' => 'Creación y publicación de artículos técnicos y autoservicio',
+                'badge' => 'Wiki',
+                'icon' => 'book',
+                'permissions' => [],
+            ],
+        ];
+
+        foreach ($allPermissions as $perm) {
+            $code = $perm->getCode();
+            if (str_starts_with($code, 'users.') || str_starts_with($code, 'roles.')) {
+                $permissionGroups['users']['permissions'][] = $perm;
+            } elseif (str_starts_with($code, 'tickets.')) {
+                $permissionGroups['tickets']['permissions'][] = $perm;
+            } elseif (str_starts_with($code, 'cmdb.')) {
+                $permissionGroups['cmdb']['permissions'][] = $perm;
+            } elseif (str_starts_with($code, 'sla.')) {
+                $permissionGroups['sla']['permissions'][] = $perm;
+            } elseif (str_starts_with($code, 'changes.')) {
+                $permissionGroups['operations']['permissions'][] = $perm;
+            } elseif (str_starts_with($code, 'wiki.')) {
+                $permissionGroups['wiki']['permissions'][] = $perm;
+            } else {
+                $permissionGroups['users']['permissions'][] = $perm;
+            }
+        }
+
+        $totalRoles = count($roles);
+        $assignedRoles = count(array_filter($roles, fn(Role $r) => $r->getUsers()->count() > 0));
+        $unassignedRoles = $totalRoles - $assignedRoles;
+        $totalPermissions = count($allPermissions);
+
+        return $this->render('admin/role/index.html.twig', [
+            'roles' => $roles,
+            'allPermissions' => $allPermissions,
+            'permissionGroups' => $permissionGroups,
+            'stats' => [
+                'totalRoles' => $totalRoles,
+                'assignedRoles' => $assignedRoles,
+                'unassignedRoles' => $unassignedRoles,
+                'totalPermissions' => $totalPermissions,
+            ],
+        ]);
+    }
+
+    /**
+     * Consulta AJAX de detalles de un rol con sus permisos y usuarios asignados.
+     */
+    #[Route('/roles/{id}/detail', name: 'app_admin_role_detail', methods: ['GET'])]
+    public function roleDetail(
+        int $id,
+        RoleRepository $roleRepository,
+    ): JsonResponse {
+        $role = $roleRepository->find($id);
+        if (!$role) {
+            return new JsonResponse(['success' => false, 'message' => 'Rol no encontrado.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $users = [];
+        foreach ($role->getUsers() as $user) {
+            $users[] = [
+                'id' => (string) $user->getId(),
+                'name' => $user->getName() ?? $user->getUserIdentifier(),
+                'email' => $user->getEmail(),
+                'status' => $user->isStatus(),
+            ];
+        }
+
+        $permissions = [];
+        $permissionIds = [];
+        foreach ($role->getPermissions() as $perm) {
+            $permissionIds[] = $perm->getId();
+            $permissions[] = [
+                'id' => $perm->getId(),
+                'name' => $perm->getName(),
+                'code' => $perm->getCode(),
+            ];
+        }
+
+        return new JsonResponse([
+            'success' => true,
+            'role' => [
+                'id' => $role->getId(),
+                'name' => $role->getName(),
+                'usersCount' => $role->getUsers()->count(),
+                'users' => $users,
+                'permissionIds' => $permissionIds,
+                'permissions' => $permissions,
+                'isSuperAdmin' => ($role->getName() === 'Super Admin'),
+            ],
+        ]);
+    }
+
+    /**
+     * Registro de un nuevo rol con permisos seleccionados.
+     */
+    #[Route('/roles/create', name: 'app_admin_role_create', methods: ['POST'])]
+    public function roleCreate(
+        Request $request,
+        RoleRepository $roleRepository,
+        PermissionRepository $permissionRepository,
+        EntityManagerInterface $em,
+        CsrfTokenManagerInterface $csrfManager,
+    ): Response {
+        /** @var User|null $currentUser */
+        $currentUser = $this->getUser();
+        if (!$currentUser) {
+            return $this->redirectToRoute('app_login');
+        }
+
+        $token = (string) $request->request->get('_csrf_token');
+        if (!$csrfManager->isTokenValid(new CsrfToken('create_role', $token))) {
+            return $this->handleResponse($request, false, 'Token de seguridad inválido.', Response::HTTP_BAD_REQUEST, 'app_admin_role_index');
+        }
+
+        $name = trim((string) $request->request->get('name'));
+        if (empty($name)) {
+            return $this->handleResponse($request, false, 'El nombre del rol es obligatorio.', Response::HTTP_UNPROCESSABLE_ENTITY, 'app_admin_role_index');
+        }
+
+        if (mb_strlen($name) > 60) {
+            return $this->handleResponse($request, false, 'El nombre del rol no debe exceder 60 caracteres.', Response::HTTP_UNPROCESSABLE_ENTITY, 'app_admin_role_index');
+        }
+
+        $tenant = $currentUser->getTenant();
+        // Verificar si ya existe un rol con el mismo nombre para este tenant
+        $existing = $roleRepository->findOneBy(['name' => $name, 'tenant' => $tenant]);
+        if ($existing) {
+            return $this->handleResponse($request, false, sprintf('Ya existe un rol con el nombre "%s".', $name), Response::HTTP_CONFLICT, 'app_admin_role_index');
+        }
+
+        $role = new Role();
+        $role->setName($name);
+        $role->setTenant($tenant);
+
+        $permissionIds = (array) $request->request->all('permissions');
+        $permissionCodes = [];
+        foreach ($permissionIds as $pId) {
+            $permission = $permissionRepository->find((int) $pId);
+            if ($permission) {
+                $role->addPermission($permission);
+                $permissionCodes[] = $permission->getCode();
+            }
+        }
+
+        $em->persist($role);
+        $em->flush();
+
+        // Registro de Auditoría
+        $audit = new AuditLog();
+        $audit->setTenant($tenant);
+        $audit->setUser($currentUser);
+        $audit->setAction('CREATE_ROLE');
+        $audit->setEntityType('Role');
+        $audit->setNewValues([
+            'name' => $name,
+            'permissions_count' => count($permissionCodes),
+            'permissions' => $permissionCodes,
+        ]);
+        $em->persist($audit);
+        $em->flush();
+
+        return $this->handleResponse($request, true, sprintf('Rol "%s" registrado exitosamente.', $name), redirectRoute: 'app_admin_role_index');
+    }
+
+    /**
+     * Edición de un rol existente y actualización de sus permisos.
+     */
+    #[Route('/roles/{id}/edit', name: 'app_admin_role_edit', methods: ['POST'])]
+    public function roleEdit(
+        int $id,
+        Request $request,
+        RoleRepository $roleRepository,
+        PermissionRepository $permissionRepository,
+        EntityManagerInterface $em,
+        CsrfTokenManagerInterface $csrfManager,
+    ): Response {
+        /** @var User|null $currentUser */
+        $currentUser = $this->getUser();
+        if (!$currentUser) {
+            return $this->redirectToRoute('app_login');
+        }
+
+        $token = (string) $request->request->get('_csrf_token');
+        if (!$csrfManager->isTokenValid(new CsrfToken('edit_role', $token)) && !$csrfManager->isTokenValid(new CsrfToken('edit_role_' . $id, $token))) {
+            return $this->handleResponse($request, false, 'Token de seguridad inválido.', Response::HTTP_BAD_REQUEST, 'app_admin_role_index');
+        }
+
+        $role = $roleRepository->find($id);
+        if (!$role) {
+            return $this->handleResponse($request, false, 'Rol no encontrado.', Response::HTTP_NOT_FOUND, 'app_admin_role_index');
+        }
+
+        $name = trim((string) $request->request->get('name'));
+        if (empty($name)) {
+            return $this->handleResponse($request, false, 'El nombre del rol es obligatorio.', Response::HTTP_UNPROCESSABLE_ENTITY, 'app_admin_role_index');
+        }
+
+        if (mb_strlen($name) > 60) {
+            return $this->handleResponse($request, false, 'El nombre del rol no debe exceder 60 caracteres.', Response::HTTP_UNPROCESSABLE_ENTITY, 'app_admin_role_index');
+        }
+
+        $tenant = $currentUser->getTenant();
+        // Verificar duplicado excluyendo el rol actual
+        $existing = $roleRepository->findOneBy(['name' => $name, 'tenant' => $tenant]);
+        if ($existing && $existing->getId() !== $role->getId()) {
+            return $this->handleResponse($request, false, sprintf('Ya existe otro rol con el nombre "%s".', $name), Response::HTTP_CONFLICT, 'app_admin_role_index');
+        }
+
+        $oldName = $role->getName();
+        $oldPermissions = array_map(fn(Permission $p) => $p->getCode(), $role->getPermissions()->toArray());
+
+        $role->setName($name);
+
+        // Actualizar permisos
+        $role->getPermissions()->clear();
+        $permissionIds = (array) $request->request->all('permissions');
+        $newPermissions = [];
+        foreach ($permissionIds as $pId) {
+            $permission = $permissionRepository->find((int) $pId);
+            if ($permission) {
+                $role->addPermission($permission);
+                $newPermissions[] = $permission->getCode();
+            }
+        }
+
+        $em->flush();
+
+        // Registro de Auditoría
+        $audit = new AuditLog();
+        $audit->setTenant($tenant ?? $role->getTenant());
+        $audit->setUser($currentUser);
+        $audit->setAction('UPDATE_ROLE');
+        $audit->setEntityType('Role');
+        $audit->setOldValues([
+            'name' => $oldName,
+            'permissions' => $oldPermissions,
+        ]);
+        $audit->setNewValues([
+            'name' => $name,
+            'permissions' => $newPermissions,
+        ]);
+        $em->persist($audit);
+        $em->flush();
+
+        return $this->handleResponse($request, true, sprintf('Rol "%s" actualizado exitosamente.', $name), redirectRoute: 'app_admin_role_index');
+    }
+
+    /**
+     * Eliminación de un rol del sistema.
+     */
+    #[Route('/roles/{id}/delete', name: 'app_admin_role_delete', methods: ['POST'])]
+    public function roleDelete(
+        int $id,
+        Request $request,
+        RoleRepository $roleRepository,
+        EntityManagerInterface $em,
+        CsrfTokenManagerInterface $csrfManager,
+    ): Response {
+        /** @var User|null $currentUser */
+        $currentUser = $this->getUser();
+        if (!$currentUser) {
+            return $this->redirectToRoute('app_login');
+        }
+
+        $token = (string) $request->request->get('_csrf_token');
+        if (!$csrfManager->isTokenValid(new CsrfToken('delete_role', $token)) && !$csrfManager->isTokenValid(new CsrfToken('delete_role_' . $id, $token))) {
+            return $this->handleResponse($request, false, 'Token de seguridad inválido.', Response::HTTP_BAD_REQUEST, 'app_admin_role_index');
+        }
+
+        $role = $roleRepository->find($id);
+        if (!$role) {
+            return $this->handleResponse($request, false, 'Rol no encontrado.', Response::HTTP_NOT_FOUND, 'app_admin_role_index');
+        }
+
+        // Proteger el rol 'Super Admin'
+        if ($role->getName() === 'Super Admin') {
+            return $this->handleResponse($request, false, 'El rol "Super Admin" es el rol principal del sistema y no puede ser eliminado.', Response::HTTP_FORBIDDEN, 'app_admin_role_index');
+        }
+
+        // Validar si tiene usuarios asignados
+        $usersCount = $role->getUsers()->count();
+        if ($usersCount > 0) {
+            return $this->handleResponse(
+                $request,
+                false,
+                sprintf('No se puede eliminar el rol "%s" porque está asignado a %d usuario(s). Reasigna los usuarios a otro rol antes de proceder.', $role->getName(), $usersCount),
+                Response::HTTP_CONFLICT,
+                'app_admin_role_index'
+            );
+        }
+
+        $roleName = $role->getName();
+        $tenant = $role->getTenant() ?? $currentUser->getTenant();
+
+        // Registro de Auditoría
+        $audit = new AuditLog();
+        $audit->setTenant($tenant);
+        $audit->setUser($currentUser);
+        $audit->setAction('DELETE_ROLE');
+        $audit->setEntityType('Role');
+        $audit->setOldValues([
+            'role_id' => $role->getId(),
+            'name' => $roleName,
+        ]);
+        $em->persist($audit);
+
+        $em->remove($role);
+        $em->flush();
+
+        return $this->handleResponse($request, true, sprintf('Rol "%s" eliminado exitosamente.', $roleName), redirectRoute: 'app_admin_role_index');
     }
 
     /**
